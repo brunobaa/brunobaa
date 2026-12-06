@@ -107,13 +107,14 @@ export function gerarAnimacao(
       const { x, y } = posicaoDaCelula(semana, dia);
       return `${x + TAMANHO_CELULA / 2} ${y + TAMANHO_CELULA / 2}`;
     });
+    const pupilas = animarPupilas(posicoes, momentos, duracao);
     const camadas = Object.entries(SPRITE_DO_ESTADO)
       .filter(([estado]) => estados.includes(estado))
       .map(([estado, sprite]) => {
         const visivel = estados.map((atual) => (atual === estado ? 1 : 0));
         return `<g opacity="${visivel[0]}">
       ${animarDiscreto("opacity", visivel, momentos, duracao)}
-      ${carregarSprite(sprite(nome), { x: -TAMANHO_FANTASMA / 2, y: -TAMANHO_FANTASMA / 2, tamanho: TAMANHO_FANTASMA })}
+      ${olharPara(carregarSprite(sprite(nome), { x: -TAMANHO_FANTASMA / 2, y: -TAMANHO_FANTASMA / 2, tamanho: TAMANHO_FANTASMA }), pupilas)}
     </g>`;
       });
     return `<g>
@@ -178,6 +179,39 @@ function gerarPlacar({ semanas }, passos, momentos, fantasmasComidos, { duracao,
       return `<text x="${MARGEM}" y="${y}" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="${cor}" opacity="${momento === 0 ? 1 : 0}">${texto}<animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" ${animacao}/></text>`;
     })
     .join("\n  ");
+}
+
+// Quanto as pupilas saem do centro do olho, no tamanho do sprite (28), para
+// cada direção em que o fantasma anda.
+const OLHAR = {
+  "1,0": "1.5 1",
+  "-1,0": "-1.5 1",
+  "0,-1": "0 -1.5",
+  "0,1": "0 2",
+};
+
+// Anima as pupilas para o lado em que o fantasma andou por último; parado, ele
+// continua olhando para o mesmo lado.
+function animarPupilas(posicoes, momentos, duracao) {
+  let olhar = OLHAR["1,0"];
+  const porPasso = posicoes.map((posicao, i) => {
+    const anterior = posicoes[i - 1] ?? posicao;
+    olhar = OLHAR[`${posicao.semana - anterior.semana},${posicao.dia - anterior.dia}`] ?? olhar;
+    return olhar;
+  });
+  const mudancas = porPasso.flatMap((valor, i) =>
+    i === 0 || valor !== porPasso[i - 1] ? [{ valor, momento: momentos[i] }] : [],
+  );
+  return `<animateTransform attributeName="transform" type="translate" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="${mudancas.map(({ valor }) => valor).join(";")}" keyTimes="${mudancas.map(({ momento }) => formatar(momento)).join(";")}"/>`;
+}
+
+// Troca as pupilas fixas do sprite (olhando para a direita) por pupilas no
+// centro do olho que se movem com a animação. Sprites sem pupilas não mudam.
+function olharPara(sprite, animacaoDasPupilas) {
+  return sprite.replace(
+    /<circle cx="10\.5" cy="13" r="2" fill="#2121de"\/>\s*<circle cx="20\.5" cy="13" r="2" fill="#2121de"\/>/,
+    `<g>${animacaoDasPupilas}<circle cx="9" cy="12" r="2" fill="#2121de"/><circle cx="19" cy="12" r="2" fill="#2121de"/></g>`,
+  );
 }
 
 // <animate> discreto que só guarda os passos em que o valor muda.

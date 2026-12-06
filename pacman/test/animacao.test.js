@@ -70,7 +70,7 @@ test("fantasmas que não teriam onde andar não aparecem", () => {
 });
 
 function movimentos(svg) {
-  return [...svg.matchAll(/type="translate"[^>]*values="([^"]+)"/g)].map(([, valores]) => valores.split(";"));
+  return [...svg.matchAll(/type="translate" dur="[^"]*" repeatCount="indefinite" values="([^"]+)"/g)].map(([, valores]) => valores.split(";"));
 }
 
 test("no tema escuro usa as cores escuras do GitHub", () => {
@@ -139,4 +139,17 @@ test("no fim da partida o Pac-Man some e toca a animação de morte uma vez", ()
   assert.equal(quadros.length, 7);
   assert.equal(quadros.at(-1), "M25 25 Z");
   assert.deepEqual(keyTimes, [0, 0.75, 0.7813, 0.8125, 0.8438, 0.875, 0.9063]);
+});
+
+test("as pupilas dos fantasmas olham para o lado em que eles andam", () => {
+  const svg = gerarAnimacao({ semanas: semanasLongas }, simular({ semanas: semanasLongas }));
+  const olhares = [...svg.matchAll(/<g><animateTransform attributeName="transform" type="translate"[^>]*values="([^"]+)"/g)].map(
+    ([, valores]) => valores.split(";"),
+  );
+  assert.ok(olhares.length >= 4);
+  for (const valores of olhares) {
+    assert.ok(valores.every((valor) => ["1.5 1", "-1.5 1", "0 -1.5", "0 2"].includes(valor)));
+  }
+  // As pupilas fixas do sprite foram trocadas pelas que se movem.
+  assert.ok(!svg.includes('cx="10.5" cy="13"'));
 });

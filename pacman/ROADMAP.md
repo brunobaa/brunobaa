@@ -26,7 +26,7 @@ Ideia: um Pac-Man percorrendo o gráfico de contribuições do GitHub, comendo o
 
 ## Próximas ideias
 
-- [ ] Olhos dos fantasmas virando para o lado em que andam
+- [x] Olhos dos fantasmas virando para o lado em que andam
 - [ ] Fruta bônus no dia com mais commits do ano
 - [ ] Nomes dos meses e dos dias da semana em volta da grade
 - [ ] Recorde (HI-SCORE) guardado no branch output
