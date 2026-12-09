@@ -25,7 +25,7 @@ console.log("Gerado: saida/grade.svg e saida/grade-escuro.svg");
 
 const simulacao = simular(contribuicoes);
 console.log(
-  `Partida: ${simulacao.passos.length} passos, comendo ${simulacao.passos.filter((passo) => passo.come).length} dias com contribuições, ${simulacao.pastilhas.length} pastilhas e ${simulacao.fantasmasComidos.length} fantasmas`,
+  `Partida: ${simulacao.passos.length} passos, comendo ${simulacao.passos.filter((passo) => passo.come).length} dias com contribuições, ${simulacao.fruta ? 1 : 0} fruta, ${simulacao.pastilhas.length} pastilhas e ${simulacao.fantasmasComidos.length} fantasmas`,
 );
 
 writeFileSync(new URL("pacman.svg", PASTA_SAIDA), gerarAnimacao(contribuicoes, simulacao));

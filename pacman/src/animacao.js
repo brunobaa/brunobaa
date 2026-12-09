@@ -4,6 +4,9 @@ import { carregarSprite } from "./sprites.js";
 const TAMANHO_PACMAN = 13;
 const TAMANHO_FANTASMA = 12;
 const TAMANHO_PASTILHA = 10;
+const TAMANHO_FRUTA = 13;
+// Segundos que o "+N" da fruta fica na tela depois que ela é comida.
+const DURACAO_DO_BONUS = 1.5;
 // Segundos que a animação de morte do Pac-Man leva, no máximo a pausa do fim.
 const DURACAO_DA_MORTE = 1.5;
 const ALTURA_PLACAR = 18;
@@ -12,6 +15,12 @@ const ALTURA_PLACAR = 18;
 const COR_PLACAR = {
   claro: "#57606a",
   escuro: "#8b949e",
+};
+
+// Cor do "+N" da fruta bônus em cada tema.
+const COR_BONUS = {
+  claro: "#cf222e",
+  escuro: "#ff7b72",
 };
 
 // Sprite de cada estado do fantasma; "inativo" não desenha nada.
@@ -133,6 +142,10 @@ export function gerarAnimacao(
   </g>`;
   });
 
+  const fruta = simulacao.fruta
+    ? [gerarFruta(simulacao.fruta, comidoEm.get(`${simulacao.fruta.semana},${simulacao.fruta.dia}`), { duracao, tema })]
+    : [];
+
   const placar = gerarPlacar(contribuicoes, passos, momentos, simulacao.fantasmasComidos, {
     duracao,
     cor: COR_PLACAR[tema],
@@ -141,9 +154,22 @@ export function gerarAnimacao(
   return gerarGrade(contribuicoes, {
     tema,
     conteudoDaCelula,
-    conteudoExtra: [...pastilhas, ...fantasmas, pacman, placar].join("\n  "),
+    conteudoExtra: [...pastilhas, ...fruta, ...fantasmas, pacman, placar].join("\n  "),
     alturaExtra: ALTURA_PLACAR,
   });
+}
+
+// A fruta bônus no dia com mais commits do ano. Quando o Pac-Man a come, ela dá
+// lugar por um instante a um "+N" com os commits daquele dia.
+function gerarFruta({ semana, dia, quantidade }, comida, { duracao, tema }) {
+  const { x, y } = posicaoDaCelula(semana, dia);
+  const centro = { x: x + TAMANHO_CELULA / 2, y: y + TAMANHO_CELULA / 2 };
+  const some = Math.min(comida + DURACAO_DO_BONUS / duracao, 1);
+  return `<g>
+    <animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;${formatar(comida)}"/>
+    ${carregarSprite("cereja", { x: centro.x - TAMANHO_FRUTA / 2, y: centro.y - TAMANHO_FRUTA / 2, tamanho: TAMANHO_FRUTA })}
+  </g>
+  <text x="${centro.x}" y="${centro.y + 3}" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="bold" fill="${COR_BONUS[tema]}" opacity="0">+${quantidade}<animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;${formatar(comida)};${formatar(some)}"/></text>`;
 }
 
 // Placar embaixo da grade com quantos commits e fantasmas o Pac-Man já comeu.

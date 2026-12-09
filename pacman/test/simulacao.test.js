@@ -6,7 +6,7 @@ import {
   PASSOS_PISCANDO,
   alvoDoFantasma,
   casaDoFantasma,
-  escolherPastilhas,
+  escolherBonus,
   simular,
 } from "../src/simulacao.js";
 
@@ -107,7 +107,7 @@ test("Blinky sai da casa dele e vai na direção do Pac-Man", () => {
   assert.ok(distancia(12) < distancia(5));
 });
 
-test("pastilhas ficam nos até 4 dias de nível 4 com mais commits", () => {
+test("a fruta fica no dia com mais commits e as pastilhas nos até 4 seguintes", () => {
   const semanas = semanasVazias(10);
   const fortes = [
     [1, 2, 9],
@@ -115,16 +115,25 @@ test("pastilhas ficam nos até 4 dias de nível 4 com mais commits", () => {
     [5, 1, 9],
     [6, 6, 12],
     [8, 3, 30],
+    [2, 5, 8],
   ];
   for (const [semana, dia, quantidade] of fortes) semanas[semana][dia] = { ...semanas[semana][dia], quantidade, nivel: 4 };
   semanas[9][0] = { ...semanas[9][0], quantidade: 50, nivel: 3 };
 
-  assert.deepEqual(escolherPastilhas({ semanas }), [
-    { semana: 8, dia: 3 },
+  const { fruta, pastilhas } = escolherBonus({ semanas });
+  assert.deepEqual(fruta, { semana: 8, dia: 3, quantidade: 30 });
+  assert.deepEqual(pastilhas, [
     { semana: 3, dia: 4 },
     { semana: 6, dia: 6 },
     { semana: 1, dia: 2 },
+    { semana: 5, dia: 1 },
   ]);
+});
+
+test("com um só dia forte ele fica com a pastilha e não há fruta", () => {
+  const { fruta, pastilhas } = escolherBonus(linhaDeCommits(20, 15, 10));
+  assert.equal(fruta, null);
+  assert.deepEqual(pastilhas, [{ semana: 10, dia: 0 }]);
 });
 
 test("comer uma pastilha assusta quem está na grade, que depois pisca e volta ao normal", () => {

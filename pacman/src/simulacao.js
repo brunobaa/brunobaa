@@ -30,8 +30,8 @@ export function casaDoFantasma(lugar, semanas, existe) {
   return { semana, dia: lugar.dia };
 }
 
-// As pastilhas de poder ficam nos dias mais fortes do ano: até 4 dias do nível
-// mais alto, os de mais commits primeiro.
+// O dia com mais commits do ano ganha a fruta bônus, e as pastilhas de poder
+// ficam nos até 4 dias seguintes do nível mais alto, os de mais commits primeiro.
 const MAXIMO_DE_PASTILHAS = 4;
 // Quantos passos o susto dura e em quantos dos últimos o fantasma pisca.
 export const DURACAO_DO_SUSTO = 30;
@@ -48,13 +48,17 @@ function andaNestePasso(passo, assustado) {
   return assustado ? passo % 2 === 0 : passo % 4 !== 3;
 }
 
-export function escolherPastilhas({ semanas }) {
-  return semanas
+// Devolve { fruta, pastilhas }. A fruta é null quando só existe um dia forte:
+// ele fica com a pastilha, senão a partida não teria nenhuma.
+export function escolherBonus({ semanas }) {
+  const fortes = semanas
     .flatMap((dias, semana) => dias.map((dia) => ({ semana, dia: diaDaSemanaDe(dia.data), ...dia })))
     .filter(({ nivel }) => nivel === 4)
     .sort((a, b) => b.quantidade - a.quantidade || a.data.localeCompare(b.data))
-    .slice(0, MAXIMO_DE_PASTILHAS)
-    .map(({ semana, dia }) => ({ semana, dia }));
+    .map(({ semana, dia, quantidade }) => ({ semana, dia, quantidade }));
+
+  const fruta = fortes.length > 1 ? fortes.shift() : null;
+  return { fruta, pastilhas: fortes.slice(0, MAXIMO_DE_PASTILHAS).map(({ semana, dia }) => ({ semana, dia })) };
 }
 
 // Para onde cada fantasma quer ir, como no jogo original:
@@ -85,14 +89,15 @@ export function alvoDoFantasma(nome, { pacman, direcaoDoPacman, blinky, fantasma
 }
 
 // Devolve os passos do Pac-Man ({ semana, diaDaSemana, come }, com "come" true
-// quando ele come um dia com contribuições), as pastilhas, os fantasmas comidos
+// quando ele come um dia com contribuições), a fruta ({ semana, dia, quantidade }
+// ou null), as pastilhas, os fantasmas comidos
 // ({ passo, nome }) e, para cada fantasma que chegou a entrar, a posição
 // { semana, dia } e o estado em cada passo do Pac-Man. O
 // estado é "inativo" antes de ele entrar, "normal", "assustado" e depois
 // "piscando" quando o Pac-Man come uma pastilha, e "olhos" depois de comido.
 export function simular(contribuicoes, { distanciaDePerseguicao = DISTANCIA_DE_PERSEGUICAO } = {}) {
   const { existe, verdes, inicio } = lerGrade(contribuicoes.semanas);
-  const pastilhas = escolherPastilhas(contribuicoes);
+  const { fruta, pastilhas } = escolherBonus(contribuicoes);
   const ehPastilha = new Set(pastilhas.map(chaveDaPosicao));
   let sustoAte = -1;
   const fantasmasComidos = [];
@@ -143,6 +148,7 @@ export function simular(contribuicoes, { distanciaDePerseguicao = DISTANCIA_DE_P
 
   return {
     passos,
+    fruta,
     pastilhas,
     fantasmasComidos,
     fantasmas: fantasmas

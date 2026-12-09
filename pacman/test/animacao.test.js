@@ -153,3 +153,20 @@ test("as pupilas dos fantasmas olham para o lado em que eles andam", () => {
   // As pupilas fixas do sprite foram trocadas pelas que se movem.
   assert.ok(!svg.includes('cx="10.5" cy="13"'));
 });
+
+test("a fruta some quando é comida e mostra os commits do dia por um instante", () => {
+  // Domingo da semana 0 vazio, segunda com 9 commits (fruta) e sexta da semana 1
+  // com 3 (pastilha): 6 passos de 1s + 2s de pausa = 8s, comendo a fruta em 1/8.
+  const comFruta = semanas.map((dias, semana) =>
+    dias.map((dia) => (dia.quantidade ? { ...dia, quantidade: semana === 0 ? 9 : 3, nivel: 4 } : dia)),
+  );
+  // Sem perseguição, senão a pastilha do fim alongaria a partida.
+  const simulacao = simular({ semanas: comFruta }, { distanciaDePerseguicao: 0 });
+  const svg = gerarAnimacao({ semanas: comFruta }, simulacao, { segundosPorPasso: 1, pausaNoFim: 2 });
+  assert.match(svg, /values="1;0" keyTimes="0;0.125"\/>\s*<svg[^>]*>\s*<path d="M8 18/);
+  // O "+9" fica 1,5s na tela: de 1/8 até 2,5/8.
+  assert.match(svg, />\+9<animate[^>]*values="0;1;0" keyTimes="0;0.125;0.3125"/);
+
+  const semFruta = gerarAnimacao({ semanas }, simular({ semanas }));
+  assert.ok(!semFruta.includes('d="M8 18'));
+});
