@@ -50,3 +50,15 @@ test("sem contribuições fica parado no primeiro dia", () => {
   const { passos } = simular({ semanas: semanasDeTeste(2, []) });
   assert.deepEqual(passos, [{ semana: 0, diaDaSemana: 0, come: false }]);
 });
+
+test("o nome do mês fica na primeira semana dele e pula meses espremidos", async () => {
+  const { semanasDosMeses } = await import("../src/grade.js");
+  // Semanas começando em 2025-01-26, 02-02, ..., ou seja, janeiro só tem 1 semana.
+  const semanas = Array.from({ length: 10 }, (_, semana) => [
+    { data: new Date(Date.UTC(2025, 0, 26 + semana * 7)).toISOString().slice(0, 10), quantidade: 0, nivel: 0 },
+  ]);
+  assert.deepEqual(semanasDosMeses(semanas), [
+    { semana: 1, nome: "Fev" },
+    { semana: 5, nome: "Mar" },
+  ]);
+});

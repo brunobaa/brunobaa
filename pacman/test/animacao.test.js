@@ -36,7 +36,8 @@ test("o Pac-Man passa pelo centro de todos os quadradinhos do caminho", () => {
   // O Pac-Man é desenhado por último, depois dos fantasmas.
   const translate = movimentos(svg).at(-1);
   assert.equal(translate.length, simulacao.passos.length + 1);
-  assert.equal(translate[0], "10 10");
+  // Primeiro dia: depois do espaço dos dias da semana (24) e dos meses (14).
+  assert.equal(translate[0], "34 24");
 });
 
 // Quinze semanas sem contribuições, menos o último sábado: um caminho de 21
@@ -169,4 +170,12 @@ test("a fruta some quando é comida e mostra os commits do dia por um instante",
 
   const semFruta = gerarAnimacao({ semanas }, simular({ semanas }));
   assert.ok(!semFruta.includes('d="M8 18'));
+});
+
+test("a grade mostra os meses em cima e segunda, quarta e sexta à esquerda", () => {
+  const svg = gerarAnimacao({ semanas }, simular({ semanas }), { tema: "escuro" });
+  // As duas semanas de teste começam em janeiro de 2025.
+  assert.match(svg, /<text x="29" y="15"[^>]*fill="#8b949e">Jan<\/text>/);
+  for (const dia of ["Seg", "Qua", "Sex"]) assert.match(svg, new RegExp(`<text x="5"[^>]*>${dia}</text>`));
+  assert.ok(!svg.includes(">Dom<"));
 });

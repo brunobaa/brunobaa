@@ -1,4 +1,4 @@
-import { ALTURA_GRADE, MARGEM, TAMANHO_CELULA, TEMAS, gerarGrade, posicaoDaCelula } from "./grade.js";
+import { ALTURA_GRADE, COR_TEXTO, MARGEM, TAMANHO_CELULA, TEMAS, gerarGrade, posicaoDaCelula } from "./grade.js";
 import { carregarSprite } from "./sprites.js";
 
 const TAMANHO_PACMAN = 13;
@@ -10,12 +10,6 @@ const DURACAO_DO_BONUS = 1.5;
 // Segundos que a animação de morte do Pac-Man leva, no máximo a pausa do fim.
 const DURACAO_DA_MORTE = 1.5;
 const ALTURA_PLACAR = 18;
-
-// Cor do texto do placar, a mesma dos textos secundários do GitHub em cada tema.
-const COR_PLACAR = {
-  claro: "#57606a",
-  escuro: "#8b949e",
-};
 
 // Cor do "+N" da fruta bônus em cada tema.
 const COR_BONUS = {
@@ -148,7 +142,7 @@ export function gerarAnimacao(
 
   const placar = gerarPlacar(contribuicoes, passos, momentos, simulacao.fantasmasComidos, {
     duracao,
-    cor: COR_PLACAR[tema],
+    cor: COR_TEXTO[tema],
   });
 
   return gerarGrade(contribuicoes, {

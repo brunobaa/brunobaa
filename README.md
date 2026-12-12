@@ -33,7 +33,7 @@ Estagiário de **Suporte de TI na SJCDH** (Governo do RS) e estudante de **Ciên
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/brunobaa/brunobaa/output/pacman-escuro.svg">
-  <img src="https://raw.githubusercontent.com/brunobaa/brunobaa/output/pacman.svg" alt="Pac-Man comendo o gráfico de contribuições, com os fantasmas atrás dele" width="696">
+  <img src="https://raw.githubusercontent.com/brunobaa/brunobaa/output/pacman.svg" alt="Pac-Man comendo o gráfico de contribuições, com os fantasmas atrás dele" width="720">
 </picture>
 
 [pacman/](pacman/)
