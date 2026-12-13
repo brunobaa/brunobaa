@@ -40,7 +40,7 @@ const ANGULOS = {
 export function gerarAnimacao(
   contribuicoes,
   simulacao,
-  { tema = "claro", segundosPorPasso = 0.15, pausaNoFim = 2 } = {},
+  { tema = "claro", segundosPorPasso = 0.15, pausaNoFim = 2, recorde = null } = {},
 ) {
   const { passos } = simulacao;
   const cores = TEMAS[tema];
@@ -148,7 +148,9 @@ export function gerarAnimacao(
   return gerarGrade(contribuicoes, {
     tema,
     conteudoDaCelula,
-    conteudoExtra: [...pastilhas, ...fruta, ...fantasmas, pacman, placar].join("\n  "),
+    conteudoExtra: [...pastilhas, ...fruta, ...fantasmas, pacman, placar, gerarRecorde(contribuicoes, recorde, tema)].join(
+      "\n  ",
+    ),
     alturaExtra: ALTURA_PLACAR,
   });
 }
@@ -164,6 +166,15 @@ function gerarFruta({ semana, dia, quantidade }, comida, { duracao, tema }) {
     ${carregarSprite("cereja", { x: centro.x - TAMANHO_FRUTA / 2, y: centro.y - TAMANHO_FRUTA / 2, tamanho: TAMANHO_FRUTA })}
   </g>
   <text x="${centro.x}" y="${centro.y + 3}" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10" font-weight="bold" fill="${COR_BONUS[tema]}" opacity="0">+${quantidade}<animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="0;1;0" keyTimes="0;${formatar(comida)};${formatar(some)}"/></text>`;
+}
+
+// "Recorde: N" alinhado à direita da grade, na mesma linha do placar. Sem recorde
+// (como nos testes), não desenha nada.
+function gerarRecorde({ semanas }, recorde, tema) {
+  if (recorde === null) return "";
+  const direita = posicaoDaCelula(semanas.length - 1, 0).x + TAMANHO_CELULA;
+  const y = ALTURA_GRADE + ALTURA_PLACAR / 2 + 2;
+  return `<text x="${direita}" y="${y}" text-anchor="end" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" fill="${COR_TEXTO[tema]}">Recorde: ${recorde}</text>`;
 }
 
 // Placar embaixo da grade com quantos commits e fantasmas o Pac-Man já comeu.

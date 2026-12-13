@@ -3,6 +3,7 @@ import { gerarAnimacao } from "./animacao.js";
 import { buscarContribuicoes } from "./contribuicoes.js";
 import { gerarGrade } from "./grade.js";
 import { gerarLinha } from "./linha.js";
+import { atualizarRecorde, lerRecorde } from "./recorde.js";
 import { simular } from "./simulacao.js";
 
 const PASTA_SAIDA = new URL("../saida/", import.meta.url);
@@ -28,6 +29,16 @@ console.log(
   `Partida: ${simulacao.passos.length} passos, comendo ${simulacao.passos.filter((passo) => passo.come).length} dias com contribuições, ${simulacao.fruta ? 1 : 0} fruta, ${simulacao.pastilhas.length} pastilhas e ${simulacao.fantasmasComidos.length} fantasmas`,
 );
 
-writeFileSync(new URL("pacman.svg", PASTA_SAIDA), gerarAnimacao(contribuicoes, simulacao));
-writeFileSync(new URL("pacman-escuro.svg", PASTA_SAIDA), gerarAnimacao(contribuicoes, simulacao, { tema: "escuro" }));
+// O recorde anterior vem de saida/recorde.json, que a Action copia do branch output.
+const arquivoDoRecorde = new URL("recorde.json", PASTA_SAIDA);
+const hoje = contribuicoes.semanas.at(-1).at(-1).data;
+const recorde = atualizarRecorde(lerRecorde(arquivoDoRecorde), contribuicoes.total, hoje);
+writeFileSync(arquivoDoRecorde, JSON.stringify(recorde, null, 2));
+console.log(`Recorde: ${recorde.commits} commits (${recorde.data})`);
+
+writeFileSync(new URL("pacman.svg", PASTA_SAIDA), gerarAnimacao(contribuicoes, simulacao, { recorde: recorde.commits }));
+writeFileSync(
+  new URL("pacman-escuro.svg", PASTA_SAIDA),
+  gerarAnimacao(contribuicoes, simulacao, { tema: "escuro", recorde: recorde.commits }),
+);
 console.log("Gerado: saida/pacman.svg e saida/pacman-escuro.svg");

@@ -29,7 +29,7 @@ Ideia: um Pac-Man percorrendo o gráfico de contribuições do GitHub, comendo o
 - [x] Olhos dos fantasmas virando para o lado em que andam
 - [x] Fruta bônus no dia com mais commits do ano (cereja, com um "+N" quando é comida)
 - [x] Nomes dos meses e dos dias da semana em volta da grade
-- [ ] Recorde (HI-SCORE) guardado no branch output
+- [x] Recorde (HI-SCORE) guardado no branch output
 - [ ] Vidas no canto, uma para cada mês sem dia vazio
 - [ ] Labirinto com paredes entre as semanas sem contribuição
 

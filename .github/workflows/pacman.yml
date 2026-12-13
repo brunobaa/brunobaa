@@ -36,15 +36,22 @@ jobs:
       - name: Roda os testes
         run: npm test
 
+      - name: Traz o recorde do branch output
+        run: |
+          mkdir -p saida
+          if git fetch --depth=1 origin output; then
+            git show FETCH_HEAD:recorde.json > saida/recorde.json || rm -f saida/recorde.json
+          fi
+
       - name: Gera as animações
         run: npm run gerar
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Separa só os SVGs
+      - name: Separa os SVGs e o recorde
         run: |
           mkdir -p ../dist
-          cp saida/*.svg ../dist/
+          cp saida/*.svg saida/recorde.json ../dist/
 
       - name: Publica no branch output
         uses: peaceiris/actions-gh-pages@v4
