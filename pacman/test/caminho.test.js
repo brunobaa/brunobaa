@@ -15,7 +15,7 @@ function semanasDeTeste(quantidadeDeSemanas, comVerde) {
 }
 
 test("anda só um quadradinho por vez, sem diagonais", () => {
-  const { passos } = simular({ semanas: semanasDeTeste(10, [[3, 5], [8, 1], [0, 6]]) });
+  const { passos } = simular({ semanas: semanasDeTeste(10, [[3, 5], [8, 1], [0, 6]]) }, { fantasmasMatam: false });
   for (let i = 1; i < passos.length; i++) {
     const distancia =
       Math.abs(passos[i].semana - passos[i - 1].semana) +
@@ -26,14 +26,14 @@ test("anda só um quadradinho por vez, sem diagonais", () => {
 
 test("come cada dia com contribuições uma única vez e termina no último", () => {
   const verdes = [[3, 5], [8, 1], [0, 6]];
-  const { passos } = simular({ semanas: semanasDeTeste(10, verdes) });
+  const { passos } = simular({ semanas: semanasDeTeste(10, verdes) }, { fantasmasMatam: false });
   const comidos = passos.filter((passo) => passo.come).map((passo) => [passo.semana, passo.diaDaSemana]);
   assert.deepEqual(comidos.sort(), verdes.sort());
   assert.equal(passos.at(-1).come, true);
 });
 
 test("vai primeiro ao verde mais próximo", () => {
-  const { passos } = simular({ semanas: semanasDeTeste(10, [[9, 0], [1, 0]]) });
+  const { passos } = simular({ semanas: semanasDeTeste(10, [[9, 0], [1, 0]]) }, { fantasmasMatam: false });
   const comidos = passos.filter((passo) => passo.come).map((passo) => passo.semana);
   assert.deepEqual(comidos, [1, 9]);
   assert.equal(passos.length, 10);
@@ -42,13 +42,13 @@ test("vai primeiro ao verde mais próximo", () => {
 test("não anda por dias que ainda não existem na última semana", () => {
   const semanas = semanasDeTeste(3, [[2, 2], [1, 6]]);
   semanas[2] = semanas[2].slice(0, 3);
-  const { passos } = simular({ semanas });
+  const { passos } = simular({ semanas }, { fantasmasMatam: false });
   assert.ok(passos.every((passo) => passo.semana < 2 || passo.diaDaSemana <= 2));
 });
 
 test("sem contribuições fica parado no primeiro dia", () => {
-  const { passos } = simular({ semanas: semanasDeTeste(2, []) });
-  assert.deepEqual(passos, [{ semana: 0, diaDaSemana: 0, come: false }]);
+  const { passos } = simular({ semanas: semanasDeTeste(2, []) }, { fantasmasMatam: false });
+  assert.deepEqual(passos, [{ semana: 0, diaDaSemana: 0, come: false, estado: "vivo", pontos: 0 }]);
 });
 
 test("o nome do mês fica na primeira semana dele e pula meses espremidos", async () => {

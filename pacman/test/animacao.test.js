@@ -84,7 +84,7 @@ test("no tema escuro usa as cores escuras do GitHub", () => {
 test("o placar soma os commits comidos até chegar no total", () => {
   const simulacao = simular({ semanas });
   const svg = gerarAnimacao({ semanas }, simulacao, { segundosPorPasso: 1, pausaNoFim: 2 });
-  const placar = [...svg.matchAll(/Commits comidos: (\d+)<animate[^>]*keyTimes="([^"]+)"/g)].map(([, total, keyTimes]) => [
+  const placar = [...svg.matchAll(/Pontos: (\d+)<animate[^>]*keyTimes="([^"]+)"/g)].map(([, total, keyTimes]) => [
     Number(total),
     keyTimes,
   ]);
@@ -101,7 +101,7 @@ test("se começa em cima de um dia verde, o placar já começa com ele", () => {
     dias.map((dia, i) => (semana === 0 && i === 0 ? { ...dia, quantidade: 2, nivel: 1 } : dia)),
   );
   const svg = gerarAnimacao({ semanas: comVerdeNoInicio }, simular({ semanas: comVerdeNoInicio }));
-  const totais = [...svg.matchAll(/Commits comidos: (\d+)/g)].map(([, total]) => Number(total));
+  const totais = [...svg.matchAll(/Pontos: (\d+)/g)].map(([, total]) => Number(total));
   assert.deepEqual(totais, [2, 5, 8]);
 });
 
@@ -114,12 +114,12 @@ test("o placar conta os fantasmas comidos", () => {
       return semana === 30 ? { data, quantidade: 5, nivel: 4 } : { data, quantidade: 1, nivel: 1 };
     }),
   );
-  const simulacao = simular({ semanas: semanasComPastilha });
+  const simulacao = simular({ semanas: semanasComPastilha }, { fantasmasMatam: false });
   const comidos = simulacao.fantasmasComidos.length;
   assert.ok(comidos > 0);
   const svg = gerarAnimacao({ semanas: semanasComPastilha }, simulacao);
   assert.match(svg, /Fantasmas comidos: 1</);
-  assert.match(svg, new RegExp(`Commits comidos: 49 · Fantasmas comidos: ${comidos}<`));
+  assert.match(svg, new RegExp(`Pontos: 49 · Fantasmas comidos: ${comidos}<`));
   assert.ok(!svg.includes(`Fantasmas comidos: ${comidos + 1}`));
   // A pastilha e o corpo azul do fantasma assustado aparecem na animação.
   assert.ok(svg.includes('r="6" fill="#ffb8ae"'));
@@ -178,4 +178,23 @@ test("a grade mostra os meses em cima e segunda, quarta e sexta à esquerda", ()
   assert.match(svg, /<text x="29" y="15"[^>]*fill="#8b949e">Jan<\/text>/);
   for (const dia of ["Seg", "Qua", "Sex"]) assert.match(svg, new RegExp(`<text x="5"[^>]*>${dia}</text>`));
   assert.ok(!svg.includes(">Dom<"));
+});
+
+test("quando morre, o placar perde metade dos pontos e conta a morte", () => {
+  // Um corredor de uma linha só: o Blinky vem de frente e pega o Pac-Man.
+  const corredor = Array.from({ length: 30 }, (_, semana) => [
+    { data: new Date(Date.UTC(2025, 0, 5 + semana * 7)).toISOString().slice(0, 10), quantidade: semana > 0 ? 1 : 0, nivel: semana > 0 ? 1 : 0 },
+  ]);
+  const simulacao = simular({ semanas: corredor });
+  const [{ passo }] = simulacao.mortes;
+  const svg = gerarAnimacao({ semanas: corredor }, simulacao);
+  assert.ok(svg.includes(`Pontos: ${simulacao.passos[passo].pontos} · Mortes: 1<`));
+  // A animação de morte toca uma vez por morte no meio da partida e mais uma no fim.
+  // É a última animação de "d" discreta: antes dela vêm as saias dos fantasmas.
+  const animacoesDeD = [
+    ...svg.matchAll(/<animate attributeName="d" dur="[\d.]+s" repeatCount="indefinite" calcMode="discrete" values="([^"]+)"/g),
+  ];
+  const quadros = animacoesDeD.at(-1)[1].split(";");
+  const mortesNoMeio = simulacao.mortes.filter((morte) => morte.passo < simulacao.passos.length - 1).length;
+  assert.equal(quadros.length, 1 + 6 * (mortesNoMeio + 1));
 });

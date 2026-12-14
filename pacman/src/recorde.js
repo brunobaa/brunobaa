@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
-// O recorde é a maior quantidade de commits que o Pac-Man já comeu numa
-// partida, com o dia em que foi batido. Ele vive no branch output, em
+// O recorde é a maior pontuação (commits comidos, menos o que se perde nas
+// mortes) que o Pac-Man já fez numa partida, com o dia em que foi batido. Ele vive no branch output, em
 // recorde.json, e a GitHub Action o traz de volta antes de gerar a animação.
 
 export function lerRecorde(arquivo) {

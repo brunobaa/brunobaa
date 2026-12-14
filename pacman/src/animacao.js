@@ -71,9 +71,15 @@ export function gerarAnimacao(
   // O último valor se repete no fim para o Pac-Man ficar parado durante a pausa.
   const keyTimes = [...momentos, 1].map(formatar).join(";");
 
-  // No fim da partida o Pac-Man morre: o sprite normal some e a animação de
-  // morte toca uma vez só, sincronizada com o ciclo, durante a pausa.
+  // O Pac-Man morre quando um fantasma o pega e também no fim da partida: o
+  // sprite normal some e a animação de morte toca uma vez em cada morte,
+  // sincronizada com o ciclo. A do fim toca durante a pausa.
   const inicioDaMorte = tempoAndando / duracao;
+  const ultimo = passos.length - 1;
+  const inicios = [
+    ...simulacao.mortes.filter(({ passo }) => passo < ultimo).map(({ passo }) => momentos[passo]),
+    inicioDaMorte,
+  ];
   const duracaoDaMorte = Math.min(DURACAO_DA_MORTE, pausaNoFim);
   const morte = carregarSprite("pacman-morte", {
     x: -TAMANHO_PACMAN / 2,
@@ -83,21 +89,25 @@ export function gerarAnimacao(
     const quadros = valores.split(";").map((quadro) => quadro.trim());
     const keyTimesDaMorte = [
       0,
-      ...quadros.map((_, i) => inicioDaMorte + (i * duracaoDaMorte) / quadros.length / duracao),
+      ...inicios.flatMap((inicio) => quadros.map((_, i) => inicio + (i * duracaoDaMorte) / quadros.length / duracao)),
     ];
-    return `<animate attributeName="d" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="${[quadros[0], ...quadros].join(";")}" keyTimes="${keyTimesDaMorte.map(formatar).join(";")}"/>`;
+    const todosOsQuadros = [quadros[0], ...inicios.flatMap(() => quadros)];
+    return `<animate attributeName="d" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="${todosOsQuadros.join(";")}" keyTimes="${keyTimesDaMorte.map(formatar).join(";")}"/>`;
   });
+
+  // 1 nos passos em que o Pac-Man aparece inteiro; no último ele já está morrendo.
+  const vivo = passos.map((passo, i) => (i < ultimo && passo.estado === "vivo" ? 1 : 0));
 
   const pacman = `<g>
     <animateTransform attributeName="transform" type="translate" dur="${duracao}s" repeatCount="indefinite" values="${[...centros, centros.at(-1)].join(";")}" keyTimes="${keyTimes}"/>
     <g>
       <animateTransform attributeName="transform" type="rotate" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="${[...angulos, angulos.at(-1)].join(";")}" keyTimes="${keyTimes}"/>
-      <g opacity="1">
-        <animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;${formatar(inicioDaMorte)}"/>
+      <g opacity="${vivo[0]}">
+        ${animarDiscreto("opacity", vivo, momentos, duracao)}
         ${carregarSprite("pacman", { x: -TAMANHO_PACMAN / 2, y: -TAMANHO_PACMAN / 2, tamanho: TAMANHO_PACMAN })}
       </g>
-      <g opacity="0">
-        <animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="0;1" keyTimes="0;${formatar(inicioDaMorte)}"/>
+      <g opacity="${1 - vivo[0]}">
+        ${animarDiscreto("opacity", vivo.map((visivel) => 1 - visivel), momentos, duracao)}
         ${morte}
       </g>
     </g>
@@ -126,12 +136,13 @@ export function gerarAnimacao(
   </g>`;
   });
 
-  // Pastilhas piscando em cima dos dias mais fortes, até o Pac-Man comê-las.
+  // Pastilhas piscando em cima dos dias mais fortes, até o Pac-Man comê-las. Se
+  // a partida acaba antes (fim de jogo), elas ficam até o fim.
   const pastilhas = simulacao.pastilhas.map(({ semana, dia }) => {
     const { x, y } = posicaoDaCelula(semana, dia);
     const comida = comidoEm.get(`${semana},${dia}`);
     return `<g>
-    <animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;${formatar(comida)}"/>
+    ${comida === undefined ? "" : `<animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;${formatar(comida)}"/>`}
     ${carregarSprite("pastilha", { x: x + (TAMANHO_CELULA - TAMANHO_PASTILHA) / 2, y: y + (TAMANHO_CELULA - TAMANHO_PASTILHA) / 2, tamanho: TAMANHO_PASTILHA })}
   </g>`;
   });
@@ -140,7 +151,7 @@ export function gerarAnimacao(
     ? [gerarFruta(simulacao.fruta, comidoEm.get(`${simulacao.fruta.semana},${simulacao.fruta.dia}`), { duracao, tema })]
     : [];
 
-  const placar = gerarPlacar(contribuicoes, passos, momentos, simulacao.fantasmasComidos, {
+  const placar = gerarPlacar(passos, momentos, simulacao, {
     duracao,
     cor: COR_TEXTO[tema],
   });
@@ -160,6 +171,13 @@ export function gerarAnimacao(
 function gerarFruta({ semana, dia, quantidade }, comida, { duracao, tema }) {
   const { x, y } = posicaoDaCelula(semana, dia);
   const centro = { x: x + TAMANHO_CELULA / 2, y: y + TAMANHO_CELULA / 2 };
+  const cereja = carregarSprite("cereja", {
+    x: centro.x - TAMANHO_FRUTA / 2,
+    y: centro.y - TAMANHO_FRUTA / 2,
+    tamanho: TAMANHO_FRUTA,
+  });
+  // Sem ser comida (fim de jogo antes), a cereja só fica parada no lugar.
+  if (comida === undefined) return cereja;
   const some = Math.min(comida + DURACAO_DO_BONUS / duracao, 1);
   return `<g>
     <animate attributeName="opacity" dur="${duracao}s" repeatCount="indefinite" calcMode="discrete" values="1;0" keyTimes="0;${formatar(comida)}"/>
@@ -177,23 +195,24 @@ function gerarRecorde({ semanas }, recorde, tema) {
   return `<text x="${direita}" y="${y}" text-anchor="end" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" fill="${COR_TEXTO[tema]}">Recorde: ${recorde}</text>`;
 }
 
-// Placar embaixo da grade com quantos commits e fantasmas o Pac-Man já comeu.
-// SVG não deixa animar o texto em si, então cada placar é um <text> que só
-// aparece entre o momento em que ele é alcançado e o momento da próxima mudança.
-function gerarPlacar({ semanas }, passos, momentos, fantasmasComidos, { duracao, cor }) {
-  const quantidades = new Map(
-    semanas.flatMap((dias, semana) =>
-      dias.map((dia) => [`${semana},${new Date(`${dia.data}T00:00:00Z`).getUTCDay()}`, dia.quantidade]),
-    ),
-  );
-
-  let commits = 0;
+// Placar embaixo da grade com os pontos (commits comidos, que caem pela metade a
+// cada morte), os fantasmas comidos e as mortes. SVG não deixa animar o texto
+// em si, então cada placar é um <text> que só aparece entre o momento em que
+// ele é alcançado e o momento da próxima mudança.
+function gerarPlacar(passos, momentos, { fantasmasComidos, mortes }, { duracao, cor }) {
   let fantasmas = 0;
+  let morreu = 0;
   const totais = [];
   passos.forEach((passo, i) => {
-    if (passo.come) commits += quantidades.get(`${passo.semana},${passo.diaDaSemana}`);
     fantasmas += fantasmasComidos.filter((comido) => comido.passo === i).length;
-    const texto = `Commits comidos: ${commits}${fantasmas ? ` · Fantasmas comidos: ${fantasmas}` : ""}`;
+    morreu += mortes.filter((morte) => morte.passo === i).length;
+    const texto = [
+      `Pontos: ${passo.pontos}`,
+      fantasmas ? `Fantasmas comidos: ${fantasmas}` : "",
+      morreu ? `Mortes: ${morreu}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     if (totais.at(-1)?.texto !== texto) totais.push({ texto, momento: momentos[i] });
   });
 

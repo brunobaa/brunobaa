@@ -23,6 +23,7 @@ Ideia: um Pac-Man percorrendo o gráfico de contribuições do GitHub, comendo o
 - [x] Pac-Man comendo fantasmas assustados (ele larga o caminho para persegui-los e os olhos voltam para casa)
 - [x] Cada fantasma entra por uma casa diferente (cantos e meio da grade)
 - [x] Animação do Pac-Man morrendo no fim do ciclo
+- [x] Fantasma que encosta no Pac-Man o mata: ele perde metade dos pontos, renasce num lugar sorteado para o dia e a terceira morte é o fim de jogo
 
 ## Próximas ideias
 

@@ -7,6 +7,9 @@ import {
   alvoDoFantasma,
   casaDoFantasma,
   escolherBonus,
+  lugarDeRenascer,
+  PASSOS_MORRENDO,
+  VIDAS,
   simular,
 } from "../src/simulacao.js";
 
@@ -68,7 +71,8 @@ test("fantasmas ficam inativos na casa até a hora de entrar", () => {
 });
 
 test("fantasmas andam no máximo um quadradinho por passo e só dentro da grade", () => {
-  const { fantasmas } = simular(linhaDeCommits(30, 29));
+  // Sem mortes, porque quando o Pac-Man morre os fantasmas voltam direto para casa.
+  const { fantasmas } = simular(linhaDeCommits(30, 29), { fantasmasMatam: false });
   for (const { posicoes } of fantasmas) {
     for (let i = 1; i < posicoes.length; i++) {
       const andou = Math.abs(posicoes[i].semana - posicoes[i - 1].semana) + Math.abs(posicoes[i].dia - posicoes[i - 1].dia);
@@ -138,7 +142,7 @@ test("com um só dia forte ele fica com a pastilha e não há fruta", () => {
 
 test("comer uma pastilha assusta quem está na grade, que depois pisca e volta ao normal", () => {
   // Sem perseguição, nenhum fantasma é comido e dá para ver o susto inteiro.
-  const { passos, pastilhas, fantasmas } = simular(linhaDeCommits(100, 95, 60), { distanciaDePerseguicao: 0 });
+  const { passos, pastilhas, fantasmas } = simular(linhaDeCommits(100, 95, 60), { distanciaDePerseguicao: 0, fantasmasMatam: false });
   const [blinky, pinky, inky, clyde] = fantasmas;
 
   assert.deepEqual(pastilhas, [{ semana: 60, dia: 0 }]);
@@ -153,7 +157,7 @@ test("comer uma pastilha assusta quem está na grade, que depois pisca e volta a
 });
 
 test("fantasma assustado foge do Pac-Man", () => {
-  const { passos, fantasmas } = simular(linhaDeCommits(100, 95, 60), { distanciaDePerseguicao: 0 });
+  const { passos, fantasmas } = simular(linhaDeCommits(100, 95, 60), { distanciaDePerseguicao: 0, fantasmasMatam: false });
   const blinky = fantasmas[0];
   const distancia = (i) =>
     Math.abs(blinky.posicoes[i].semana - passos[i].semana) + Math.abs(blinky.posicoes[i].dia - passos[i].diaDaSemana);
@@ -181,4 +185,61 @@ test("Pac-Man persegue e come os fantasmas assustados que estão perto", () => {
   }
   // O Pac-Man ainda come todos os commits depois de perseguir os fantasmas.
   assert.equal(passos.filter((passo) => passo.come).length, 45);
+});
+
+// Corredor de uma linha só, com um commit por semana a partir da semana 1: o
+// Pac-Man não tem por onde desviar do Blinky, que entra pela outra ponta.
+function corredor(quantidadeDeSemanas, primeiraData = 5) {
+  return {
+    semanas: Array.from({ length: quantidadeDeSemanas }, (_, semana) => [
+      {
+        data: new Date(Date.UTC(2025, 0, primeiraData + semana * 7)).toISOString().slice(0, 10),
+        quantidade: semana > 0 ? 1 : 0,
+        nivel: semana > 0 ? 1 : 0,
+      },
+    ]),
+  };
+}
+
+test("quando um fantasma pega o Pac-Man ele perde metade dos pontos e renasce no lugar do dia", () => {
+  const contribuicoes = corredor(30);
+  const { passos, mortes, fantasmas } = simular(contribuicoes);
+  const [{ passo }] = mortes;
+
+  const antes = passos[passo - 1].pontos + (passos[passo].come ? 1 : 0);
+  assert.equal(passos[passo].pontos, Math.floor(antes / 2));
+
+  // Fica parado morrendo e depois aparece vivo no lugar sorteado para o dia.
+  const morrendo = passos.slice(passo, passo + PASSOS_MORRENDO + 1);
+  assert.ok(morrendo.every((p) => p.estado === "morrendo" && p.semana === passos[passo].semana));
+  const renasce = passos[passo + PASSOS_MORRENDO + 1];
+  assert.equal(renasce.estado, "vivo");
+  assert.deepEqual(
+    { semana: renasce.semana, diaDaSemana: renasce.diaDaSemana },
+    lugarDeRenascer(contribuicoes.semanas, lerGrade(contribuicoes.semanas).existe),
+  );
+  // Os fantasmas somem logo depois da morte e entram de novo mais tarde.
+  for (const fantasma of fantasmas) assert.equal(fantasma.estados[passo + 1], "inativo");
+});
+
+test("o lugar onde renasce é o mesmo no mesmo dia e muda de um dia para o outro", () => {
+  const lugares = [5, 6, 7, 8, 9].map((primeiraData) => {
+    const { semanas } = corredor(30, primeiraData);
+    return lugarDeRenascer(semanas, lerGrade(semanas).existe).semana;
+  });
+  const { semanas } = corredor(30, 5);
+  assert.equal(lugarDeRenascer(semanas, lerGrade(semanas).existe).semana, lugares[0]);
+  assert.ok(new Set(lugares).size > 1);
+});
+
+test("a terceira morte é o fim de jogo", () => {
+  const { passos, mortes } = simular(corredor(30));
+  assert.equal(mortes.length, VIDAS);
+  assert.equal(mortes.at(-1).passo, passos.length - 1);
+});
+
+test("sem fantasmas que matam, ninguém morre", () => {
+  const { mortes, passos } = simular(corredor(30), { fantasmasMatam: false });
+  assert.deepEqual(mortes, []);
+  assert.equal(passos.at(-1).pontos, 29);
 });

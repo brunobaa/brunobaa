@@ -40,6 +40,13 @@ export const PASSOS_PISCANDO = 10;
 // até essa distância, e a partida tem um limite de passos para nunca ficar infinita.
 const DISTANCIA_DE_PERSEGUICAO = 12;
 const LIMITE_DE_PASSOS = 2000;
+// Quando um fantasma pega o Pac-Man, ele fica parado esses passos morrendo e
+// depois renasce no lugar sorteado para o dia.
+export const PASSOS_MORRENDO = 10;
+// Com 3 vidas, a terceira morte é o fim de jogo.
+export const VIDAS = 3;
+// O Pac-Man começa a desviar quando um fantasma chega a essa distância.
+const DISTANCIA_DE_PERIGO = 4;
 
 // Os fantasmas andam um pouco mais devagar que o Pac-Man: ficam parados em um
 // a cada quatro passos, senão o Blinky o alcançaria na primeira volta.
@@ -59,6 +66,27 @@ export function escolherBonus({ semanas }) {
 
   const fruta = fortes.length > 1 ? fortes.shift() : null;
   return { fruta, pastilhas: fortes.slice(0, MAXIMO_DE_PASTILHAS).map(({ semana, dia }) => ({ semana, dia })) };
+}
+
+// Onde o Pac-Man renasce quando morre: um dia da grade sorteado com a data do
+// último dia como semente, então o lugar é o mesmo o dia todo e muda no dia seguinte.
+export function lugarDeRenascer(semanas, existe) {
+  const sorteio = gerador(semanas.at(-1).at(-1).data);
+  const dias = [...existe].sort();
+  const [semana, dia] = dias[Math.floor(sorteio() * dias.length)].split(",").map(Number);
+  return { semana, diaDaSemana: dia };
+}
+
+// Gerador de números de 0 a 1 que sempre dá a mesma sequência para o mesmo
+// texto (mulberry32 com a semente tirada do texto).
+function gerador(texto) {
+  let semente = [...texto].reduce((soma, letra) => Math.imul(soma ^ letra.charCodeAt(0), 2654435761), 1779033703);
+  return () => {
+    semente = (semente + 0x6d2b79f5) | 0;
+    let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 // Para onde cada fantasma quer ir, como no jogo original:
@@ -95,18 +123,36 @@ export function alvoDoFantasma(nome, { pacman, direcaoDoPacman, blinky, fantasma
 // { semana, dia } e o estado em cada passo do Pac-Man. O
 // estado é "inativo" antes de ele entrar, "normal", "assustado" e depois
 // "piscando" quando o Pac-Man come uma pastilha, e "olhos" depois de comido.
-export function simular(contribuicoes, { distanciaDePerseguicao = DISTANCIA_DE_PERSEGUICAO } = {}) {
+// Cada passo do Pac-Man também diz se ele está "vivo" ou "morrendo" e quantos
+// pontos (commits comidos) ele tem; morrer custa metade dos pontos e a terceira
+// morte acaba a partida. As mortes vêm em "mortes" ({ passo }). Com
+// fantasmasMatam false ninguém morre.
+export function simular(
+  contribuicoes,
+  { distanciaDePerseguicao = DISTANCIA_DE_PERSEGUICAO, fantasmasMatam = true } = {},
+) {
   const { existe, verdes, inicio } = lerGrade(contribuicoes.semanas);
   const { fruta, pastilhas } = escolherBonus(contribuicoes);
   const ehPastilha = new Set(pastilhas.map(chaveDaPosicao));
   let sustoAte = -1;
   const fantasmasComidos = [];
+  const mortes = [];
+  const renascer = lugarDeRenascer(contribuicoes.semanas, existe);
+  const quantidades = new Map(
+    contribuicoes.semanas.flatMap((dias, semana) =>
+      dias.map((dia) => [chaveDe(semana, diaDaSemanaDe(dia.data)), dia.quantidade]),
+    ),
+  );
+  let pontos = 0;
+  let morrendoAte = -1;
+  let fimDeJogo = false;
 
   const fantasmas = FANTASMAS.map(({ nome, atraso, lugar }) => {
     const casa = casaDoFantasma(lugar, contribuicoes.semanas, existe);
     return {
       nome,
       atraso,
+      entraEm: atraso,
       casa,
       posicao: casa,
       direcao: { semana: 0, dia: 0 },
@@ -120,19 +166,46 @@ export function simular(contribuicoes, { distanciaDePerseguicao = DISTANCIA_DE_P
   // O Pac-Man vai de verde em verde pelo caminho mais curto, como antes, mas
   // larga o caminho para perseguir um fantasma assustado que esteja perto. Se
   // os verdes acabam no meio de uma perseguição, a partida continua até ela acabar.
-  const passos = [{ ...inicio, come: verdes.delete(chaveDe(inicio.semana, inicio.diaDaSemana)) }];
-  atualizarFantasmas(0);
+  const passos = [];
+  andar(inicio);
   let plano = [];
-  while (passos.length < LIMITE_DE_PASSOS) {
+  while (passos.length < LIMITE_DE_PASSOS && !fimDeJogo) {
     const atual = passos.at(-1);
+
+    // Morrendo, ele fica parado; no fim, renasce no lugar sorteado do dia.
+    if (passos.length - 1 < morrendoAte) {
+      andar(atual, "morrendo");
+      continue;
+    }
+    if (atual.estado === "morrendo") {
+      plano = [];
+      andar(renascer);
+      continue;
+    }
+
     const assustados = new Set(
       fantasmas.filter((fantasma) => fantasma.assustado).map((fantasma) => chaveDaPosicao(fantasma.posicao)),
     );
     const perseguicao = caminhoAteOMaisProximo(atual, assustados, existe, { distanciaMaxima: distanciaDePerseguicao });
 
+    // Com um fantasma por perto, ele refaz o caminho a cada passo desviando dos
+    // quadradinhos em volta dos fantasmas; sem saída, foge para o mais longe deles.
+    const perigosos = fantasmasMatam
+      ? fantasmas.filter((fantasma) => fantasma.estado === "normal" && !fantasma.assustado)
+      : [];
+    const emPerigo = perigosos.some(
+      (fantasma) => distanciaEmPassos(fantasma.posicao, posicaoDoPasso(atual)) <= DISTANCIA_DE_PERIGO,
+    );
+
     let proximo;
     if (perseguicao?.length) {
       proximo = perseguicao[0];
+      plano = [];
+    } else if (emPerigo && verdes.size > 0) {
+      const perigo = new Set(perigosos.flatMap((fantasma) => [fantasma.posicao, ...vizinhosDe(fantasma.posicao)]).map(chaveDaPosicao));
+      const seguro = new Set([...existe].filter((chave) => !perigo.has(chave)));
+      const desvio = caminhoAteOMaisProximo(atual, verdes, seguro);
+      proximo = desvio?.[0] ?? fugir(atual, perigosos);
       plano = [];
     } else if (verdes.size > 0) {
       if (plano.length === 0) plano = caminhoAteOMaisProximo(atual, verdes, existe);
@@ -142,8 +215,7 @@ export function simular(contribuicoes, { distanciaDePerseguicao = DISTANCIA_DE_P
       break;
     }
 
-    passos.push({ ...proximo, come: verdes.delete(chaveDe(proximo.semana, proximo.diaDaSemana)) });
-    atualizarFantasmas(passos.length - 1);
+    andar(proximo);
   }
 
   return {
@@ -151,10 +223,50 @@ export function simular(contribuicoes, { distanciaDePerseguicao = DISTANCIA_DE_P
     fruta,
     pastilhas,
     fantasmasComidos,
+    mortes,
     fantasmas: fantasmas
       .filter(({ estados }) => estados.some((estado) => estado !== "inativo"))
       .map(({ nome, posicoes, estados }) => ({ nome, posicoes, estados })),
   };
+
+  // O vizinho que fica mais longe do fantasma mais próximo.
+  function fugir(atual, perigosos) {
+    const opcoes = vizinhosDe(posicaoDoPasso(atual)).filter((posicao) => existe.has(chaveDaPosicao(posicao)));
+    const folga = (posicao) => Math.min(...perigosos.map((fantasma) => distanciaEmPassos(fantasma.posicao, posicao)));
+    const melhor = opcoes.reduce((escolhido, opcao) => (folga(opcao) > folga(escolhido) ? opcao : escolhido));
+    return { semana: melhor.semana, diaDaSemana: melhor.dia };
+  }
+
+  // Coloca o Pac-Man numa posição, come o que tiver lá e move os fantasmas.
+  function andar({ semana, diaDaSemana }, estado = "vivo") {
+    const come = estado === "vivo" && verdes.delete(chaveDe(semana, diaDaSemana));
+    if (come) pontos += quantidades.get(chaveDe(semana, diaDaSemana));
+    passos.push({ semana, diaDaSemana, come, estado, pontos });
+    atualizarFantasmas(passos.length - 1);
+  }
+
+  // Um fantasma normal pegou o Pac-Man: ele perde metade dos pontos e todos os
+  // fantasmas voltam para casa e entram de novo, cada um no seu tempo, depois
+  // que ele renascer.
+  function morrer(passo) {
+    pontos = Math.floor(pontos / 2);
+    passos[passo].pontos = pontos;
+    passos[passo].estado = "morrendo";
+    morrendoAte = passo + PASSOS_MORRENDO;
+    sustoAte = -1;
+    mortes.push({ passo });
+    if (mortes.length >= VIDAS) {
+      fimDeJogo = true;
+      return;
+    }
+    for (const fantasma of fantasmas) {
+      fantasma.posicao = fantasma.casa;
+      fantasma.direcao = { semana: 0, dia: 0 };
+      fantasma.estado = "inativo";
+      fantasma.assustado = false;
+      fantasma.entraEm = morrendoAte + 1 + fantasma.atraso;
+    }
+  }
 
   function atualizarFantasmas(passo) {
     const pacman = { semana: passos[passo].semana, dia: passos[passo].diaDaSemana };
@@ -176,9 +288,10 @@ export function simular(contribuicoes, { distanciaDePerseguicao = DISTANCIA_DE_P
       for (const fantasma of fantasmas) fantasma.assustado = false;
     }
 
+    let pegou = false;
     for (const fantasma of fantasmas) {
       const ondeEstava = fantasma.posicao;
-      if (passo === fantasma.atraso) {
+      if (passo === fantasma.entraEm) {
         fantasma.estado = "normal";
       } else if (fantasma.estado === "olhos") {
         // Os olhos voltam para a casa do fantasma sem parar e lá ele renasce normal.
@@ -203,12 +316,28 @@ export function simular(contribuicoes, { distanciaDePerseguicao = DISTANCIA_DE_P
         fantasma.estado = "olhos";
         fantasma.assustado = false;
         fantasmasComidos.push({ passo, nome: fantasma.nome });
+      } else if (fantasmasMatam && fantasma.estado === "normal" && passos[passo].estado === "vivo" && (mesmoLugar || cruzaram)) {
+        pegou = true;
       }
 
       fantasma.posicoes.push(fantasma.posicao);
       fantasma.estados.push(estadoVisivel(fantasma, sustoAte - passo));
     }
+    // Os fantasmas ainda aparecem no passo em que pegam o Pac-Man; somem no seguinte.
+    if (pegou) morrer(passo);
   }
+}
+
+function posicaoDoPasso({ semana, diaDaSemana }) {
+  return { semana, dia: diaDaSemana };
+}
+
+function vizinhosDe({ semana, dia }) {
+  return DIRECOES.map((direcao) => ({ semana: semana + direcao.semana, dia: dia + direcao.dia }));
+}
+
+function distanciaEmPassos(a, b) {
+  return Math.abs(a.semana - b.semana) + Math.abs(a.dia - b.dia);
 }
 
 function estadoVisivel(fantasma, passosDeSustoRestantes) {
