@@ -28,7 +28,7 @@ test("um arquivo de recorde ausente ou estragado conta como sem recorde", () => 
   assert.equal(lerRecorde(join(pasta, "antigo.json")), null);
 });
 
-test("a animação mostra o recorde à direita do placar", () => {
+test("a animação mostra o recorde e o dia em que foi batido à direita do placar", () => {
   const semanas = [0, 1].map((semana) =>
     Array.from({ length: 7 }, (_, dia) => ({
       data: new Date(Date.UTC(2025, 0, 5 + semana * 7 + dia)).toISOString().slice(0, 10),
@@ -37,6 +37,6 @@ test("a animação mostra o recorde à direita do placar", () => {
     })),
   );
   const simulacao = simular({ semanas });
-  assert.match(gerarAnimacao({ semanas }, simulacao, { recorde: 99 }), /text-anchor="end"[^>]*>Recorde: 99</);
+  assert.match(gerarAnimacao({ semanas }, simulacao, { recorde: { commits: 99, data: "2026-12-14" } }), /text-anchor="end"[^>]*>Recorde: 99 \(14\/12\/2026\)</);
   assert.ok(!gerarAnimacao({ semanas }, simulacao).includes("Recorde:"));
 });

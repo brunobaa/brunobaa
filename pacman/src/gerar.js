@@ -36,9 +36,9 @@ const recorde = atualizarRecorde(lerRecorde(arquivoDoRecorde), simulacao.passos.
 writeFileSync(arquivoDoRecorde, JSON.stringify(recorde, null, 2));
 console.log(`Pontos: ${simulacao.passos.at(-1).pontos} · Recorde: ${recorde.commits} (${recorde.data})`);
 
-writeFileSync(new URL("pacman.svg", PASTA_SAIDA), gerarAnimacao(contribuicoes, simulacao, { recorde: recorde.commits }));
+writeFileSync(new URL("pacman.svg", PASTA_SAIDA), gerarAnimacao(contribuicoes, simulacao, { recorde }));
 writeFileSync(
   new URL("pacman-escuro.svg", PASTA_SAIDA),
-  gerarAnimacao(contribuicoes, simulacao, { tema: "escuro", recorde: recorde.commits }),
+  gerarAnimacao(contribuicoes, simulacao, { tema: "escuro", recorde }),
 );
 console.log("Gerado: saida/pacman.svg e saida/pacman-escuro.svg");
