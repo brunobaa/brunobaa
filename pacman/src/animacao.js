@@ -63,10 +63,13 @@ export function gerarAnimacao(
     const { x, y } = posicaoDaCelula(passo.semana, passo.diaDaSemana);
     return `${x + TAMANHO_CELULA / 2} ${y + TAMANHO_CELULA / 2}`;
   });
+  // Parado (morrendo) ou no salto em que renasce não há direção: ele continua
+  // virado para o mesmo lado. Um valor vazio faria o navegador ignorar a rotação.
+  let angulo = 0;
   const angulos = passos.map((passo, i) => {
-    if (i === 0) return 0;
-    const anterior = passos[i - 1];
-    return ANGULOS[`${passo.semana - anterior.semana},${passo.diaDaSemana - anterior.diaDaSemana}`];
+    const anterior = passos[i - 1] ?? passo;
+    angulo = ANGULOS[`${passo.semana - anterior.semana},${passo.diaDaSemana - anterior.diaDaSemana}`] ?? angulo;
+    return angulo;
   });
   // O último valor se repete no fim para o Pac-Man ficar parado durante a pausa.
   const keyTimes = [...momentos, 1].map(formatar).join(";");

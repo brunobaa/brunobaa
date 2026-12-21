@@ -198,3 +198,17 @@ test("quando morre, o placar perde metade dos pontos e conta a morte", () => {
   const mortesNoMeio = simulacao.mortes.filter((morte) => morte.passo < simulacao.passos.length - 1).length;
   assert.equal(quadros.length, 1 + 6 * (mortesNoMeio + 1));
 });
+
+test("mesmo morrendo e renascendo, o Pac-Man sempre tem um ângulo válido", () => {
+  // O mesmo corredor: parado morrendo e no salto em que renasce não há direção.
+  const corredor = Array.from({ length: 30 }, (_, semana) => [
+    { data: new Date(Date.UTC(2025, 0, 5 + semana * 7)).toISOString().slice(0, 10), quantidade: semana > 0 ? 1 : 0, nivel: semana > 0 ? 1 : 0 },
+  ]);
+  const simulacao = simular({ semanas: corredor });
+  assert.ok(simulacao.mortes.length > 0);
+  const svg = gerarAnimacao({ semanas: corredor }, simulacao);
+  const [, valores, keyTimes] = svg.match(/type="rotate"[^>]*values="([^"]*)" keyTimes="([^"]*)"/);
+  const angulos = valores.split(";");
+  assert.ok(angulos.every((angulo) => ["0", "90", "180", "270"].includes(angulo)));
+  assert.equal(angulos.length, keyTimes.split(";").length);
+});
